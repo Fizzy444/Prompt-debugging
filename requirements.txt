@@ -1,0 +1,6 @@
+arize-phoenix>=8.0.0
+arize-phoenix-otel
+langfuse
+langsmith
+python-dotenv
+httpx
