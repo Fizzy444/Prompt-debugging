@@ -28,7 +28,7 @@ Wait for `langfuse-web` to finish database migrations and log `Ready`, then open
 2. Go to **Settings > API Keys** and create a Personal Access Token (`lsv2_pt_...`).
 3. Replace `LANGSMITH_API_KEY` in `.env` with your generated key.
 
-## 4. Verify All Connections
+### 4. Verify All Connections
 ```powershell
 .\.venv\Scripts\python.exe verify_setup.py --send-traces
 ```
@@ -36,3 +36,10 @@ Use `--strict` to require LangSmith cloud authentication to pass as well:
 ```powershell
 .\.venv\Scripts\python.exe verify_setup.py --send-traces --strict
 ```
+
+## Day 2 — Core Research & Feature Mapping (Gemini Live Trace)
+Ensure `GEMINI_API_KEY` is set in [.env](file:///D:/Prompt%20debugging/.env) (and local Phoenix / Langfuse are running), then send live Gemini traces across all three tools:
+```powershell
+.\.venv\Scripts\python.exe day2_live_trace.py --tool all
+```
+See [day2/comparison_matrix.md](day2/comparison_matrix.md) for the **"What each tool shows vs. hides"** matrix.

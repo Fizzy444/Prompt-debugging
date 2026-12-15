@@ -1,5 +1,7 @@
 arize-phoenix>=8.0.0
 arize-phoenix-otel
+openinference-instrumentation-google-genai
+google-genai
 langfuse
 langsmith
 python-dotenv
