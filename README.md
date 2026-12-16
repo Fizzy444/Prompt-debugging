@@ -43,3 +43,9 @@ Ensure `GEMINI_API_KEY` is set in [.env](file:///D:/Prompt%20debugging/.env) (an
 .\.venv\Scripts\python.exe day2_live_trace.py --tool all
 ```
 See [day2/comparison_matrix.md](day2/comparison_matrix.md) for the **"What each tool shows vs. hides"** matrix.
+
+## Day 3 — 5-Step Gemini Agent
+Run the 5-step agent (`step_1_input_prompt_formatting` -> `step_2_context_retrieval` -> `step_3_tool_selection_llm` -> `step_4_tool_execution` -> `step_5_final_synthesis_llm`) emitting nested OpenInference spans to Arize Phoenix (`http://localhost:6006`):
+```powershell
+.\.venv\Scripts\python.exe agent.py --query "Where is order ORD-1042 and when will it arrive?"
+```
