@@ -49,3 +49,10 @@ Run the 5-step agent (`step_1_input_prompt_formatting` -> `step_2_context_retrie
 ```powershell
 .\.venv\Scripts\python.exe agent.py --query "Where is order ORD-1042 and when will it arrive?"
 ```
+
+## Day 4 — Simulate & Debug a Failure Mode
+Run before-and-after traces (`--bug ambiguous-tool` or `--bug low-max-tokens` vs. fixed) and print the isolated root-cause span waterfall:
+```powershell
+.\.venv\Scripts\python.exe day4_debug_failure.py --bug ambiguous-tool
+```
+See [day4/failure_analysis.md](day4/failure_analysis.md) for the root-cause isolation guide.

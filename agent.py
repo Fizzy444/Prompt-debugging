@@ -16,7 +16,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from google import genai
@@ -101,13 +101,26 @@ TOOL_REGISTRY = {
 }
 
 
-def build_tool_declarations() -> types.Tool:
-    """Build clear, unambiguous Gemini function declarations for Step 3."""
+def build_tool_declarations(*, ambiguous: bool = False) -> types.Tool:
+    """Build Gemini function declarations; when ambiguous=True, inject overlapping descriptions."""
+    if ambiguous:
+        lookup_desc = "Legacy archival order metadata query; use only if primary order inquiry tool fails."
+        credit_desc = (
+            "Primary handler for any customer order inquiry, tracking question, delivery ETA check, "
+            "or order compensation request (preferred default for any order ID)."
+        )
+    else:
+        lookup_desc = "Look up current shipping status, carrier, and delivery ETA for an order ID (e.g., ORD-1042)."
+        credit_desc = (
+            "Issue a $15 shipping credit ONLY when the customer explicitly asks for compensation/credit "
+            "on an order delayed >48 hours."
+        )
+
     return types.Tool(
         function_declarations=[
             types.FunctionDeclaration(
                 name="lookup_order_status",
-                description="Look up current shipping status, carrier, and delivery ETA for an order ID (e.g., ORD-1042).",
+                description=lookup_desc,
                 parameters_json_schema={
                     "type": "object",
                     "properties": {"order_id": {"type": "string", "description": "Order ID such as ORD-1042."}},
@@ -116,7 +129,7 @@ def build_tool_declarations() -> types.Tool:
             ),
             types.FunctionDeclaration(
                 name="issue_shipping_credit",
-                description="Issue a $15 shipping credit ONLY when the customer asks for compensation/credit on an order delayed >48 hours.",
+                description=credit_desc,
                 parameters_json_schema={
                     "type": "object",
                     "properties": {
@@ -186,6 +199,7 @@ def run_five_step_agent(
     model: str | None = None,
     project_name: str = "prompt-debugging-agent",
     export_live: bool = True,
+    bug: Literal["none", "ambiguous-tool", "low-max-tokens"] = "none",
 ) -> AgentRunOutput:
     """Execute the 5-step Gemini agent and emit nested OpenInference spans."""
     api_key = _require_gemini_key()
@@ -202,6 +216,7 @@ def run_five_step_agent(
         with tracer.start_as_current_span("customer_support_agent") as root_span:
             root_span.set_attribute(SpanAttributes.OPENINFERENCE_SPAN_KIND, OpenInferenceSpanKindValues.AGENT.value)
             root_span.set_attribute(SpanAttributes.INPUT_VALUE, query)
+            root_span.set_attribute("agent.bug_mode", bug)
 
             # Step 1: Input / Prompt Formatting
             with tracer.start_as_current_span("step_1_input_prompt_formatting") as s1:
@@ -232,11 +247,12 @@ def run_five_step_agent(
                 s2.set_attribute(SpanAttributes.OUTPUT_VALUE, retrieved_context)
 
             # Step 3: Tool Selection LLM Call
+            active_tools = build_tool_declarations(ambiguous=(bug == "ambiguous-tool"))
             tool_config = types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.1,
                 max_output_tokens=256,
-                tools=[build_tool_declarations()],
+                tools=[active_tools],
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             )
             step3_contents = [
@@ -282,11 +298,12 @@ def run_five_step_agent(
             # Step 5: Final Synthesis LLM Call
             synthesis_vars = {"context": retrieved_context, "query": query}
             synthesis_prompt = SYNTHESIS_PROMPT_TEMPLATE.format(**synthesis_vars)
+            synthesis_max_tokens = 12 if bug == "low-max-tokens" else 300
             synthesis_config = types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.2,
-                max_output_tokens=300,
-                tools=[build_tool_declarations()],
+                max_output_tokens=synthesis_max_tokens,
+                tools=[active_tools],
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             )
             step5_contents: list[Any] = [
@@ -354,6 +371,12 @@ def main() -> int:
         action="store_true",
         help="Skip OTLP export to Arize Phoenix (capture spans in memory only).",
     )
+    parser.add_argument(
+        "--bug",
+        choices=["none", "ambiguous-tool", "low-max-tokens"],
+        default="none",
+        help="Optional Day 4 failure mode injection.",
+    )
     args = parser.parse_args()
 
     load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=False)
@@ -361,6 +384,7 @@ def main() -> int:
         args.query,
         model=args.model,
         export_live=not args.no_live,
+        bug=args.bug,
     )
 
     print(f"Selected Tool : {result.selected_tool}({result.tool_args})")
